@@ -1,0 +1,363 @@
+Alright — I’ll give you **5 small working apps**, each focused, clean, and easy to write in an exam.
+All are **minimal Java Android (no comments, no extra complexity)** so you can reproduce fast.
+
+---
+
+# ✅ 1. Student Registration (SQLite + Table + SharedPref + Toast)
+
+## **MainActivity.java**
+
+```java
+package com.example.app;
+
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.os.Bundle;
+import android.widget.*;
+import androidx.appcompat.app.AppCompatActivity;
+import android.content.SharedPreferences;
+
+public class MainActivity extends AppCompatActivity {
+
+    EditText e1, e2;
+    Button b1, b2;
+    TableLayout table;
+    SQLiteDatabase db;
+
+    protected void onCreate(Bundle b){
+        super.onCreate(b);
+        setContentView(R.layout.activity_main);
+
+        e1 = findViewById(R.id.name);
+        e2 = findViewById(R.id.phone);
+        b1 = findViewById(R.id.save);
+        b2 = findViewById(R.id.view);
+        table = findViewById(R.id.table);
+
+        db = openOrCreateDatabase("MyDB", MODE_PRIVATE, null);
+        db.execSQL("CREATE TABLE IF NOT EXISTS student(name TEXT, phone TEXT)");
+
+        SharedPreferences sp = getSharedPreferences("data", MODE_PRIVATE);
+        e1.setText(sp.getString("name",""));
+
+        b1.setOnClickListener(v -> {
+            db.execSQL("INSERT INTO student VALUES('"+e1.getText()+"','"+e2.getText()+"')");
+            SharedPreferences.Editor ed = sp.edit();
+            ed.putString("name", e1.getText().toString());
+            ed.apply();
+            Toast.makeText(this,"Saved",Toast.LENGTH_SHORT).show();
+        });
+
+        b2.setOnClickListener(v -> {
+            table.removeAllViews();
+            Cursor c = db.rawQuery("SELECT * FROM student", null);
+            while(c.moveToNext()){
+                TableRow row = new TableRow(this);
+                TextView t1 = new TextView(this);
+                TextView t2 = new TextView(this);
+                t1.setText(c.getString(0));
+                t2.setText(c.getString(1));
+                row.addView(t1);
+                row.addView(t2);
+                table.addView(row);
+            }
+        });
+    }
+}
+```
+
+## **activity_main.xml**
+
+```xml
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:orientation="vertical" android:padding="10dp">
+
+<EditText android:id="@+id/name" android:hint="Name"/>
+<EditText android:id="@+id/phone" android:hint="Phone"/>
+
+<Button android:id="@+id/save" android:text="Save"/>
+<Button android:id="@+id/view" android:text="View"/>
+
+<TableLayout android:id="@+id/table"/>
+</LinearLayout>
+```
+
+---
+
+# ✅ 2. Send Location via SMS (Location + Geocoder + Dialog + SMS)
+
+## **MainActivity.java**
+
+```java
+package com.example.app;
+
+import android.Manifest;
+import android.app.AlertDialog;
+import android.location.*;
+import android.os.Bundle;
+import android.telephony.SmsManager;
+import androidx.appcompat.app.AppCompatActivity;
+import java.util.*;
+
+public class MainActivity extends AppCompatActivity {
+
+    protected void onCreate(Bundle b){
+        super.onCreate(b);
+
+        LocationManager lm = (LocationManager)getSystemService(LOCATION_SERVICE);
+        Location loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+
+        double lat = loc.getLatitude();
+        double lon = loc.getLongitude();
+
+        Geocoder g = new Geocoder(this, Locale.getDefault());
+        String addr = "";
+        try{
+            addr = g.getFromLocation(lat,lon,1).get(0).getAddressLine(0);
+        }catch(Exception e){}
+
+        String finalAddr = addr;
+
+        new AlertDialog.Builder(this)
+                .setTitle("Send")
+                .setMessage("Send Location?")
+                .setPositiveButton("Yes",(d,i)->{
+                    SmsManager sm = SmsManager.getDefault();
+                    sm.sendTextMessage("9876543210",null,finalAddr,null,null);
+                }).show();
+    }
+}
+```
+
+## **Manifest (IMPORTANT)**
+
+```xml
+<uses-permission android:name="android.permission.SEND_SMS"/>
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+```
+
+---
+
+# ✅ 3. Menu App (Menu + SQLite + Table + Notification)
+
+## **MainActivity.java**
+
+```java
+package com.example.app;
+
+import android.app.*;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.os.Bundle;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.widget.*;
+import androidx.appcompat.app.AppCompatActivity;
+
+public class MainActivity extends AppCompatActivity {
+
+    SQLiteDatabase db;
+    TableLayout table;
+
+    protected void onCreate(Bundle b){
+        super.onCreate(b);
+        table = new TableLayout(this);
+        setContentView(table);
+
+        db = openOrCreateDatabase("DB", MODE_PRIVATE, null);
+        db.execSQL("CREATE TABLE IF NOT EXISTS data(name TEXT)");
+    }
+
+    public boolean onCreateOptionsMenu(Menu m){
+        m.add("Save");
+        m.add("View");
+        return true;
+    }
+
+    public boolean onOptionsItemSelected(MenuItem i){
+        if(i.getTitle().equals("Save")){
+            db.execSQL("INSERT INTO data VALUES('Hello')");
+            NotificationManager nm = (NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+            Notification n = new Notification.Builder(this)
+                    .setContentTitle("Saved")
+                    .setContentText("Done")
+                    .setSmallIcon(android.R.drawable.ic_menu_info_details)
+                    .build();
+            nm.notify(1,n);
+        }
+
+        if(i.getTitle().equals("View")){
+            table.removeAllViews();
+            Cursor c = db.rawQuery("SELECT * FROM data",null);
+            while(c.moveToNext()){
+                TableRow r = new TableRow(this);
+                TextView t = new TextView(this);
+                t.setText(c.getString(0));
+                r.addView(t);
+                table.addView(r);
+            }
+        }
+        return true;
+    }
+}
+```
+
+---
+
+# ✅ 4. Reminder App (SharedPref + Notification + Toast)
+
+## **MainActivity.java**
+
+```java
+package com.example.app;
+
+import android.app.*;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.widget.*;
+import androidx.appcompat.app.AppCompatActivity;
+
+public class MainActivity extends AppCompatActivity {
+
+    protected void onCreate(Bundle b){
+        super.onCreate(b);
+
+        EditText e = new EditText(this);
+        Button btn = new Button(this);
+        btn.setText("Save");
+
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.addView(e);
+        l.addView(btn);
+        setContentView(l);
+
+        SharedPreferences sp = getSharedPreferences("data", MODE_PRIVATE);
+
+        btn.setOnClickListener(v->{
+            sp.edit().putString("rem", e.getText().toString()).apply();
+
+            NotificationManager nm = (NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+            Notification n = new Notification.Builder(this)
+                    .setContentTitle("Reminder")
+                    .setContentText(e.getText().toString())
+                    .setSmallIcon(android.R.drawable.ic_menu_info_details)
+                    .build();
+            nm.notify(1,n);
+
+            Toast.makeText(this,"Saved",Toast.LENGTH_SHORT).show();
+        });
+    }
+}
+```
+
+---
+
+# ✅ 5. Intent + SQLite + Table
+
+## **MainActivity.java**
+
+```java
+package com.example.app;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.*;
+import androidx.appcompat.app.AppCompatActivity;
+
+public class MainActivity extends AppCompatActivity {
+
+    protected void onCreate(Bundle b){
+        super.onCreate(b);
+
+        EditText e = new EditText(this);
+        Button btn = new Button(this);
+        btn.setText("Next");
+
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.addView(e);
+        l.addView(btn);
+        setContentView(l);
+
+        btn.setOnClickListener(v->{
+            Intent i = new Intent(this, SecondActivity.class);
+            i.putExtra("data", e.getText().toString());
+            startActivity(i);
+        });
+    }
+}
+```
+
+---
+
+## **SecondActivity.java**
+
+```java
+package com.example.app;
+
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.os.Bundle;
+import android.widget.*;
+import androidx.appcompat.app.AppCompatActivity;
+
+public class SecondActivity extends AppCompatActivity {
+
+    protected void onCreate(Bundle b){
+        super.onCreate(b);
+
+        TableLayout table = new TableLayout(this);
+        setContentView(table);
+
+        String data = getIntent().getStringExtra("data");
+
+        SQLiteDatabase db = openOrCreateDatabase("DB", MODE_PRIVATE, null);
+        db.execSQL("CREATE TABLE IF NOT EXISTS test(val TEXT)");
+        db.execSQL("INSERT INTO test VALUES('"+data+"')");
+
+        Cursor c = db.rawQuery("SELECT * FROM test",null);
+        while(c.moveToNext()){
+            TableRow r = new TableRow(this);
+            TextView t = new TextView(this);
+            t.setText(c.getString(0));
+            r.addView(t);
+            table.addView(r);
+        }
+    }
+}
+```
+
+---
+
+## **Manifest for Intent App**
+
+```xml
+<application>
+    <activity android:name=".SecondActivity"/>
+    <activity android:name=".MainActivity">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent-filter>
+    </activity>
+</application>
+```
+
+---
+
+# 🔥 FINAL EXAM TIP (VERY IMPORTANT)
+
+You don’t need to remember everything perfectly. Just remember:
+
+* SQLite → `create + insert + select`
+* Table → `while(cursor)`
+* Intent → `putExtra / getExtra`
+* Notification → 3 lines
+* SharedPref → `putString/getString`
+
+👉 In exam, **combine 2–3 concepts → full answer**
+
+---
+
+If you want, I can compress this into a **1-page cheat sheet** you can revise in 10 minutes before exam.
